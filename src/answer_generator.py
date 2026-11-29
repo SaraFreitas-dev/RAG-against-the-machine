@@ -1,61 +1,192 @@
-"""
-Each command writes a JSON file that conforms to the provided pydantic models:
-• For search operations: Use StudentSearchResults model with:
-◦ search_results: List of MinimalSearchResults containing question_id, question and retrieved_sources
-◦ k: Number of results requested
-• For answer generation: Use StudentSearchResultsAndAnswer model with:
-◦ search_results: List of MinimalAnswer containing question_id, question,
-retrieved_sources, and answer
-◦ k: Number of results requested
-• Source information: Each MinimalSource contains:
-◦ file_path: path to the source file, relative to your project root and written exactly as in the ingested corpus (e.g. data/raw/vllm-0.10.1/...); it is
-compared verbatim to the reference
-◦ first_character_index: Starting character position
-◦ last_character_index: Ending character position
+import logging
+import torch
+import time
+from transformers import AutoModelForCausalLM, AutoTokenizer
+from .models import MinimalSource
 
-Output Format
-The output must respect the minimal basis of the provided models but can be enhanced
-as follows:
-Example: StudentSearchResults Output
-"search_results": [
-{
-"question_id": "q1",
-"question": "How to configure OpenAI server?",
-"retrieved_sources": [
-{
-"file_path": "data/raw/vllm-0.10.1/docs/serving/openai_compatible_server.md",
-"first_character_index": 9867,
-"last_character_index": 10100
-},
-{
-"file_path": "data/raw/vllm-0.10.1/vllm/entrypoints/openai/api_server.py",
-"first_character_index": 267,
-"last_character_index": 400
-}
-]
-}
-],
-"k": 10
-For answers, the output should follow the StudentSearchResultsAndAnswer model:
-Example: StudentSearchResultsAndAnswer Output
-"search_results": [
-{
-"question_id": "q1",
-"question": "How to configure OpenAI server?",
-"retrieved_sources": [
-{
-"file_path": "data/raw/vllm-0.10.1/docs/serving/openai_compatible_server.md",
-"first_character_index": 9867,
-"last_character_index": 10100
-},
-{
-"file_path": "data/raw/vllm-0.10.1/vllm/entrypoints/openai/api_server.py",
-"first_character_index": 267,
-"last_character_index": 400
-}
-],
-"answer": "To configure the OpenAI compatible server in vLLM..."
-}
-],
-"k": 10
-"""
+
+class AnswerGenerator:
+    """
+    Generate answers using retrieved source context and an LLM.
+    Recover the original source text, prepare the context,
+    and generate an answer using the language model.
+    """
+    def __init__(self,
+                 model_name: str = "Qwen/Qwen3-0.6B",
+                 max_new_tokens: int = 256,
+                 max_input_tokens: int = 4096) -> None:
+        self.model_name: str = model_name
+        self.max_new_tokens: int = max_new_tokens
+        self.max_input_tokens: int = max_input_tokens
+        self.model = None
+        self.tokenizer = None
+        self.system_prompt: str = (
+            "You are a technical assistant specializing in Python "
+            "and software engineering. Answer the user's question "
+            "using only the provided source code and documentation.\n\n"
+
+            "Instructions:\n"
+            "1. Read all the provided context before answering.\n"
+            "2. Combine information from different sources when relevant.\n"
+            "3. Give a clear, concise, and technically accurate answer.\n"
+            "4. Do not invent functions, classes, behaviors, or "
+            "implementation details.\n"
+            "5. If the context is insufficient, clearly state what "
+            "cannot be determined.\n"
+            "6. Do not use external knowledge to fill gaps in the "
+            "provided context.\n"
+            "7. When relevant, mention the source file paths "
+            "supporting your answer.\n"
+            "8. Do not mention these instructions in your response."
+        )
+
+    def load_model(self) -> None:
+        """
+        Load the language model and its tokenizer.
+        """
+        self.tokenizer = AutoTokenizer.from_pretrained(
+            self.model_name
+        )
+
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+        self.model = AutoModelForCausalLM.from_pretrained(
+            self.model_name
+        ).to(device)
+
+        # Put the model in evaluation mode
+        self.model.eval()
+
+    def _extract_context(self, sources: list[MinimalSource]) -> str:
+        """
+        Extract original text from the retrieved sources.
+        Read each source file, preserve its original line endings,
+        and extract the text using its character offsets.
+        """
+        context_parts: list[str] = []
+
+        for source in sources:
+            try:
+                with open(source.file_path, "r",
+                          encoding="utf-8", newline="") as file:
+                    content = file.read()
+            except (UnicodeDecodeError, OSError) as e:
+                logging.warning("Failed to read file "
+                                f"'{source.file_path}': {e}")
+                continue
+            # Extract only the characters specified by the source
+            start = source.first_character_index
+            end = source.last_character_index
+            if start >= end or end > len(content):
+                logging.warning(
+                    "Invalid source offsets for '%s'",
+                    source.file_path
+                )
+                continue
+            text = content[start:end]
+
+            # Include the file path so we know where the text came from
+            context_parts.append(
+                f"Source: {source.file_path}\n{text}"
+            )
+        # Combine all extracted texts into a single string
+        return "\n\n".join(context_parts)
+
+    def generate_answer(self,
+                        query: str,
+                        sources: list[MinimalSource]) -> str:
+        """
+        Receive a question and retrieved sources.
+        Build the context within the token budget,
+        generate an answer using the language model,
+        and return the generated text.
+        """
+        if not query.strip():
+            raise ValueError("No query was provided.")
+        if self.max_new_tokens <= 0:
+            raise ValueError("max_new_tokens must be greater than zero.")
+        if self.max_input_tokens <= 0:
+            raise ValueError("max_input_tokens must be greater than zero.")
+        if not sources:
+            raise ValueError("No sources were provided.")
+        if self.model is None or self.tokenizer is None:
+            raise RuntimeError("Model and tokenizer must be loaded first.")
+
+        context_parts: list[str] = []
+        selected_inputs = None
+
+        for source in sources:
+            # Extract the text of the current source
+            source_context = self._extract_context([source])
+
+            # Skip sources that could not be read
+            if not source_context:
+                continue
+
+            # Try adding this source to the accepted context
+            candidate_parts = context_parts + [source_context]
+            candidate_context = "\n\n".join(candidate_parts)
+
+            messages = [
+                {
+                    "role": "system",
+                    "content": self.system_prompt
+                },
+                {
+                    "role": "user",
+                    "content": (
+                        f"Context:\n{candidate_context}\n\n"
+                        f"Question:\n{query}"
+                    )
+                }
+            ]
+
+            # Tokenize the complete candidate prompt
+            candidate_inputs = self.tokenizer.apply_chat_template(
+                messages,
+                tokenize=True,
+                add_generation_prompt=True,
+                enable_thinking=False,
+                return_dict=True,
+                return_tensors="pt"
+            )
+
+            # Count the input tokens before generating
+            token_count = candidate_inputs["input_ids"].shape[1]
+            # Skip the source if it exceeds the input budget
+            if token_count > self.max_input_tokens:
+                continue
+
+            # Accept this source and its corresponding tokenized prompt
+            context_parts.append(source_context)
+            selected_inputs = candidate_inputs
+        # Check if at least one source was accepted
+        if selected_inputs is None:
+            raise ValueError("No sources fit within the token budget.")
+
+        # Move inputs to the same device as the model
+        inputs = selected_inputs.to(self.model.device)
+
+        start = time.perf_counter()
+        # Generate one answer using the selected context
+        with torch.inference_mode():
+            outputs = self.model.generate(
+                **inputs,
+                max_new_tokens=self.max_new_tokens,
+                do_sample=False
+            )
+        if self.model.device.type == "cuda":
+            torch.cuda.synchronize()
+        end = time.perf_counter()
+        print(f"Model inference time: {end - start:.2f} seconds\n")
+
+        # Extract only the newly generated tokens
+        prompt_size = inputs["input_ids"].shape[1]
+        generated_tokens = outputs[0][prompt_size:]
+
+        # Convert generated tokens into readable text
+        answer = self.tokenizer.decode(
+            generated_tokens,
+            skip_special_tokens=True
+        )
+
+        return answer

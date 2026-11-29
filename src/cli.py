@@ -2,6 +2,7 @@ import time
 from .indexer import Indexer
 from .searcher import Searcher
 from .chunking import Chunker
+from .answer_generator import AnswerGenerator
 
 
 class CLI:
@@ -14,9 +15,8 @@ class CLI:
               root_path: str = "data/raw",
               output_path: str = "data/processed/") -> None:
         """
-        Build and save the BM25 index from the source files.
-        Split files into chunks, build the searchable index,
-        and display indexing statistics.
+        Ingest data/raw/ and build the index under data/processed/
+        Run example: uv run python -m src index -–max_chunk_size <int>
         """
         try:
             chunker = Chunker(max_size=max_chunk_size)
@@ -43,6 +43,7 @@ class CLI:
                index_path: str = "data/processed") -> None:
         """
         Return the top-k sources for a single query
+        Run example: uv run python -m src search <query> -–k <int>
         """
         try:
             searcher = Searcher(index_path)
@@ -56,9 +57,45 @@ class CLI:
             for source in sources:
                 print(source)
             end = time.perf_counter()
-            print(f"Total searching time: {end - start:.2f} seconds")
+            print(f"Total searching time: {end - start:.2f} seconds\n")
 
         except (FileNotFoundError, NotADirectoryError,
                 ValueError, RuntimeError) as e:
+            print(f"{type(e).__name__}: {e}")
+            raise SystemExit(1)
+
+    def answer(self,
+               query: str,
+               k: int = 5,
+               index_path: str = "data/processed",
+               model_name: str = "Qwen/Qwen3-0.6B") -> str:
+        """
+        Answer a single query using the retrieved context
+        Run example: uv run python -m src answer <query> -–k <int>
+        """
+        try:
+            start = time.perf_counter()
+            print("Loading search index...", flush=True)
+            searcher = Searcher(index_path)
+            searcher.load_index()
+
+            print("Retrieving sources...", flush=True)
+            sources = searcher.search(query, k)
+
+            print("\n============================")
+            print("Generating answer...")
+            print("============================\n")
+
+            print("Loading Qwen model...", flush=True)
+            generator = AnswerGenerator(model_name)
+            generator.load_model()
+
+            print("Generating answer...", flush=True)
+            answer = generator.generate_answer(query, sources)
+            end = time.perf_counter()
+            print(f"Total answer time: {end - start:.2f} seconds\n")
+            return answer
+        except (FileNotFoundError, NotADirectoryError,
+                ValueError, RuntimeError, OSError) as e:
             print(f"{type(e).__name__}: {e}")
             raise SystemExit(1)
