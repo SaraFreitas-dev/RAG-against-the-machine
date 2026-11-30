@@ -2,7 +2,6 @@ import time
 from .indexer import Indexer
 from .searcher import Searcher
 from .chunking import Chunker
-from .answer_generator import AnswerGenerator
 
 
 class CLI:
@@ -49,6 +48,9 @@ class CLI:
             searcher = Searcher(index_path)
             start = time.perf_counter()
             searcher.load_index()
+            print("\n============================================")
+            print("Searching top-k sources for this query...")
+            print("============================================\n", flush=True)
             sources = searcher.search(
                 query,
                 k=k,
@@ -74,6 +76,8 @@ class CLI:
         Run example: uv run python -m src answer <query> -–k <int>
         """
         try:
+            from .answer_generator import AnswerGenerator
+
             start = time.perf_counter()
             print("Loading search index...", flush=True)
             searcher = Searcher(index_path)
@@ -82,15 +86,13 @@ class CLI:
             print("Retrieving sources...", flush=True)
             sources = searcher.search(query, k)
 
-            print("\n============================")
-            print("Generating answer...")
-            print("============================\n")
-
             print("Loading Qwen model...", flush=True)
             generator = AnswerGenerator(model_name)
             generator.load_model()
 
-            print("Generating answer...", flush=True)
+            print("\n============================")
+            print("Generating answer...")
+            print("============================\n", flush=True)
             answer = generator.generate_answer(query, sources)
             end = time.perf_counter()
             print(f"Total answer time: {end - start:.2f} seconds\n")

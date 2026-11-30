@@ -58,9 +58,14 @@ class Indexer:
         Skip unreadable files and return a combined list of Chunk objects.
         """
         chunk_lst: list[Chunk] = []
+        print("Discovering source files...", flush=True)
         paths_lst: list[Path] = self._discover_files()
+        print(f"Found {len(paths_lst)} files.", flush=True)
 
-        for path in tqdm(paths_lst, desc="Processing files", unit="file"):
+        for path in tqdm(paths_lst,
+                         desc="Chunking",
+                         unit="file",
+                         leave=True):
             try:
                 with path.open("r", encoding="utf-8", newline="") as file:
                     text = file.read()
@@ -79,21 +84,21 @@ class Indexer:
         if not self.chunks_lst:
             raise ValueError("No valid chunks found to build the BM25 index.")
 
-        print("\n============================")
-        print("Building BM25 index...")
-        print("============================\n")
-
         # Extracting text of each chunk to the BM25 Analyzer
+        print(f"Tokenizing {len(self.chunks_lst)} chunks...", flush=True)
         corpus: list[str] = [chunk.index_text for chunk in self.chunks_lst]
         # Tokenize the corpus
-        corpus_tokens: Tokenized = bm25s.tokenize(corpus)
+        corpus_tokens: Tokenized = bm25s.tokenize(
+            corpus,
+            show_progress=True,
+            leave=True)
         # Create the BM25 model and index the corpus
         self.bm25 = bm25s.BM25()
         if self.bm25 is not None:
             self.bm25.index(corpus_tokens)
 
-        print(f"There was {len(self.chunks_lst)} chunks generated.")
-        print("Saving BM25 index...")
+        print(f"Total chunks generated: {len(self.chunks_lst)}")
+        print("Saving BM25 index...", flush=True)
 
         # Transform each chunk on a dictionary with the chunk info
         chunk_store: list[dict[str, Any]] = [
