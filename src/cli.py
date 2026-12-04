@@ -1,7 +1,15 @@
 import time
+from tqdm import tqdm
+from pydantic import ValidationError
+from pathlib import Path
 from .indexer import Indexer
 from .searcher import Searcher
 from .chunking import Chunker
+from .models import (
+    RagDataset,
+    MinimalSearchResults,
+    StudentSearchResults
+)
 
 
 class CLI:
@@ -57,7 +65,10 @@ class CLI:
             )
 
             for source in sources:
-                print(source)
+                print(
+                    f"{source.file_path} "
+                    f"[{source.first_character_index}:{source.last_character_index}]"
+                )
             end = time.perf_counter()
             print(f"Total searching time: {end - start:.2f} seconds\n")
 
@@ -101,3 +112,58 @@ class CLI:
                 ValueError, RuntimeError, OSError) as e:
             print(f"{type(e).__name__}: {e}")
             raise SystemExit(1)
+
+    def search_dataset(self,
+                       dataset_path: str,
+                       k: int,
+                       save_directory: str,
+                       index_path: str = "data/processed") -> None:
+        """
+        Run search over a whole dataset and write a
+        StudentSearchResults JSON file
+        Run example: uv run python -m src search_dataset -–dataset_path <path>
+        -–k <int> -–save_directory <dir> --index_path <default>
+        """
+        path = Path(dataset_path)
+        if not path.is_file():
+            print(f"Error: file {dataset_path} couldn't be found.")
+            raise SystemExit(1)
+
+        print("\n==============================")
+        print("Searching on the dataset...")
+        print("==============================\n", flush=True)
+
+        with open(path, "r", encoding="utf-8") as f:
+            json_dataset = f.read()
+        try:
+            rag_dataset = RagDataset.model_validate_json(json_dataset)
+        except ValidationError as e:
+            print(f"Invalid dataset JSON: {e}")
+            raise SystemExit(1)
+        search_results: list[MinimalSearchResults] = []
+        searcher = Searcher(index_path)
+        searcher.load_index()
+
+        for question in tqdm(
+            rag_dataset.rag_questions,
+            desc="Searching in dataset",
+            unit="question"
+        ):
+            sources = searcher.search(question.question, k)
+
+            result = MinimalSearchResults(
+                question_id=question.question_id,
+                question=question.question,
+                retrieved_sources=sources
+            )
+            search_results.append(result)
+        student_results = StudentSearchResults(
+            search_results=search_results, k=k)
+
+        output_dir = Path(save_directory)
+        output_dir.mkdir(parents=True, exist_ok=True)
+        output_path = output_dir / path.name
+
+        with open(output_path, "w", encoding="utf-8") as f:
+            f.write(student_results.model_dump_json(indent=4))
+        print(f"Saved student_search_results to {output_path}")
