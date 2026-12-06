@@ -77,6 +77,7 @@ def test_invalid_token_budget() -> None:
     with pytest.raises(ValueError, match="max_input_tokens"):
         generator.generate_answer("Explain this code", [source])
 
+
 def test_real_answer_generation() -> None:
     """Test answer generation with real vLLM questions."""
 

@@ -1,6 +1,5 @@
 import logging
 import torch
-import time
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from .models import MinimalSource
 
@@ -47,12 +46,10 @@ class AnswerGenerator:
         self.tokenizer = AutoTokenizer.from_pretrained(
             self.model_name
         )
-
         device = "cuda" if torch.cuda.is_available() else "cpu"
         self.model = AutoModelForCausalLM.from_pretrained(
             self.model_name
         ).to(device)
-
         # Put the model in evaluation mode
         self.model.eval()
 
@@ -165,8 +162,6 @@ class AnswerGenerator:
 
         # Move inputs to the same device as the model
         inputs = selected_inputs.to(self.model.device)
-
-        start = time.perf_counter()
         # Generate one answer using the selected context
         with torch.inference_mode():
             outputs = self.model.generate(
@@ -176,17 +171,12 @@ class AnswerGenerator:
             )
         if self.model.device.type == "cuda":
             torch.cuda.synchronize()
-        end = time.perf_counter()
-        print(f"Model inference time: {end - start:.2f} seconds\n")
-
         # Extract only the newly generated tokens
         prompt_size = inputs["input_ids"].shape[1]
         generated_tokens = outputs[0][prompt_size:]
-
         # Convert generated tokens into readable text
         answer = self.tokenizer.decode(
             generated_tokens,
             skip_special_tokens=True
         )
-
         return answer
