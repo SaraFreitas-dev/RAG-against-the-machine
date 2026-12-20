@@ -5,12 +5,14 @@ from pathlib import Path
 from .indexer import Indexer
 from .searcher import Searcher
 from .chunking import Chunker
+from .evaluation import Evaluator
 from .models import (
     RagDataset,
     MinimalSearchResults,
     StudentSearchResults,
     MinimalAnswer,
-    StudentSearchResultsAndAnswer
+    StudentSearchResultsAndAnswer,
+    AnsweredQuestion
 )
 
 
@@ -154,9 +156,8 @@ class CLI:
         --index_path <default> --model_name <default>
         """
         try:
-            from .answer_generator import AnswerGenerator
-
             start = time.perf_counter()
+
             print("Loading search index...", flush=True)
             searcher = Searcher(index_path)
             searcher.load_index()
@@ -165,6 +166,7 @@ class CLI:
             sources = searcher.search(query, k)
 
             print("Loading Qwen model...", flush=True)
+            from .answer_generator import AnswerGenerator
             generator = AnswerGenerator(model_name)
             generator.load_model()
 
@@ -260,3 +262,14 @@ class CLI:
                 ValueError, RuntimeError, OSError) as e:
             print(f"{type(e).__name__}: {e}")
             raise SystemExit(1)
+
+    # ---------------- Evaluation ----------------
+    def evaluate(self,
+                 student_search_results_path: str,
+                 dataset_path: str) -> None:
+        """
+        Report recall@k against a ground-truth dataset, for testing.
+        Run example: uv run python -m src evaluate
+        –student_search_results_path <path> –dataset_path <path>
+        """
+        ...
