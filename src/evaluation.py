@@ -30,10 +30,53 @@ class Evaluator:
         source_a: MinimalSource,
         source_b: MinimalSource
     ) -> float:
-        ...
+        """
+        Calculate the Intersection over Union (IoU) of two sources.
+        Return 0.0 if file paths differ or the union is zero.
+        """
+        if source_a.file_path != source_b.file_path:
+            return 0.0
+        start = max(
+            source_a.first_character_index,
+            source_b.first_character_index
+        )
+        end = min(
+            source_a.last_character_index,
+            source_b.last_character_index
+        )
+        intersection = max(0, end - start)
+        size_a = source_a.last_character_index - source_a.first_character_index
+        size_b = source_b.last_character_index - source_b.first_character_index
+        union = (size_a + size_b) - intersection
+        if union == 0:
+            return 0.0
+        return (intersection / union)
 
-    def _calculate_recall(self, reference_sources, retrieved_sources):
-        ...
+    def _calculate_recall(
+        self,
+        reference_sources: list[MinimalSource],
+        retrieved_sources: list[MinimalSource],
+        k: int
+    ) -> float:
+        """
+        Calculate recall@k for a single question.
+        reference_sources: Ground-truth sources.
+        retrieved_sources: Sources retrieved by BM25.
+        k: Number of top-ranked retrieved sources to consider.
+        Recall@k= counter / len(reference_sources)
+        """
+        if k < 0:
+            raise ValueError("K can not be negative.")
+        if not reference_sources:
+            return 0.0
+        
+        match_counter: int = 0
+        for ref in reference_sources:
+            for retrieved in retrieved_sources[:k]:
+                if self._calculate_iou(ref, retrieved) >= 0.05:
+                    match_counter += 1
+                    break
+        return (match_counter / len(reference_sources))
 
     def evaluate(self, student_search_results_path: str, dataset_path: str):
         """
