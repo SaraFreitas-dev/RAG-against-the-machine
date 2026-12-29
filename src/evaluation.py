@@ -1,21 +1,5 @@
-"""
-Evaluation metrics
-Retrieval quality is measured with a recall@k metric.
-
-Recall@k Calculation
-For each question, recall@k is the share of its correct sources that you retrieve in your
-top-k results. A correct source counts as found when one of your results is in the same
-file and overlaps its character range.
-
-The overlap bar is low (an IoU of 0.05), so you do not need to match the reference span
-exactly: retrieving a chunk that covers the right region of the right file is enough. A
-result in a different file never counts, which is why file_path must be exact.
-The moulinette validates your output, then reports recall at several values of k. Docs must
-reach 80 % recall@5, code 50 %.
-"""
 from pydantic import ValidationError
 from pathlib import Path
-import time
 from .models import (
     RagDataset,
     StudentSearchResults,
@@ -78,7 +62,8 @@ class Evaluator:
                     break
         return (match_counter / len(reference_sources))
 
-    def evaluate(self, student_search_results_path: str, dataset_path: str):
+    def evaluate(self, student_search_results_path: str,
+                 dataset_path: str) -> float:
         """
         Call previous private evaluation functions
         This function will be called with cli
@@ -91,7 +76,6 @@ class Evaluator:
         if not dts_path.is_file():
             print(f"Error: file {dataset_path} couldn't be found.")
             raise SystemExit(1)
-        start = time.perf_counter()
 
         try:
             with open(st_path, "r", encoding="utf-8") as f:
@@ -111,6 +95,44 @@ class Evaluator:
                 print("Error: dataset must contain answered questions.")
                 raise SystemExit(1)
 
-        except (ValidationError, OSError) as e:
-            print(f"Invalid dataset JSON: {e}")
+            ref_questions = {
+                question.question_id: question for question in rag_dataset.rag_questions
+            }
+            student_ids = [
+                result.question_id
+                for result in student_search.search_results
+            ]
+
+            if len(student_ids) != len(set(student_ids)):
+                raise ValueError("Duplicate question IDs in search results.")
+            if set(student_ids) != set(ref_questions):
+                raise ValueError("Question IDs do not match reference dataset.")
+            if not student_search.search_results:
+                raise ValueError("No search results to evaluate.")
+            if len(ref_questions) != len(rag_dataset.rag_questions):
+                raise ValueError("Duplicate question IDs in reference dataset.")
+
+            recall_values: list[float] = []
+            for result in student_search.search_results:
+                ref = ref_questions.get(result.question_id)
+                if ref is None:
+                    raise ValueError(
+                        f"Question ID {result.question_id} not found in reference dataset.")
+                if not isinstance(ref, AnsweredQuestion):
+                    raise ValueError("Expected an answered question.")
+
+                ref_sources = ref.sources
+                retrieved_sources = result.retrieved_sources
+                
+                recall_values.append(self._calculate_recall(
+                    ref_sources,
+                    retrieved_sources,
+                    student_search.k
+                ))
+
+            average_recall = sum(recall_values) / len(recall_values)
+            return average_recall
+
+        except (ValidationError, OSError, ValueError) as e:
+            print(f"Evaluation error: {e}")
             raise SystemExit(1)
