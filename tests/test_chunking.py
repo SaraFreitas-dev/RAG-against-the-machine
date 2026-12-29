@@ -3,6 +3,7 @@
 import unittest
 from pathlib import Path
 from src.chunking import Chunker
+from src.models import Chunk
 
 
 class TestChunker(unittest.TestCase):
@@ -11,7 +12,7 @@ class TestChunker(unittest.TestCase):
     def setUp(self) -> None:
         self.chunker = Chunker(max_size=100)
 
-    def assert_valid_chunks(self, original: str, chunks: list) -> None:
+    def assert_valid_chunks(self, original: str, chunks: list[Chunk]) -> None:
         """Check that every chunk points to the exact original substring."""
         for chunk in chunks:
             source = chunk.source

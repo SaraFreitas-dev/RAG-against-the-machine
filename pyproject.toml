@@ -29,9 +29,12 @@ llm-sdk = { path = "./llm_sdk" }
 exclude = ["__pycache__", ".venv", ".mypy_cache", "data/"]
 
 [tool.mypy]
-exclude = ["__pycache__", ".venv"]
+exclude = [
+    "^data/",
+    "^\\.venv/",
+    "^\\.git/",
+    "^\\.mypy_cache/",
+    "__pycache__"
+]
 disable_error_code = ["import-untyped"]
-
-[[tool.mypy.overrides]]
 ignore_missing_imports = true
-follow_imports = "skip"

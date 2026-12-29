@@ -47,8 +47,10 @@ class Searcher:
             raise RuntimeError("BM25 index has not been loaded.")
         if not query.strip():
             raise ValueError("Query not provided.")
-        if k <= 0:
-            raise ValueError("k must be greater than zero.")
+        if k < 0:
+            raise ValueError("k must be positive.")
+        if k == 0:
+            return []
 
         query_tokens = bm25s.tokenize([query])
 

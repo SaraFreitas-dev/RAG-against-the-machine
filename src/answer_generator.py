@@ -1,6 +1,11 @@
 import logging
 import torch
-from transformers import AutoModelForCausalLM, AutoTokenizer
+from transformers import (AutoModelForCausalLM,
+                          AutoTokenizer,
+                          PreTrainedModel,
+                          PreTrainedTokenizerBase)
+from typing import cast
+from transformers import BatchEncoding
 from .models import MinimalSource
 
 
@@ -17,8 +22,8 @@ class AnswerGenerator:
         self.model_name: str = model_name
         self.max_new_tokens: int = max_new_tokens
         self.max_input_tokens: int = max_input_tokens
-        self.model = None
-        self.tokenizer = None
+        self.model: PreTrainedModel | None = None
+        self.tokenizer: PreTrainedTokenizerBase | None = None
         self.system_prompt: str = (
             "You are a technical assistant specializing in Python "
             "and software engineering. Answer the user's question "
@@ -46,12 +51,16 @@ class AnswerGenerator:
         self.tokenizer = AutoTokenizer.from_pretrained(
             self.model_name
         )
+
         device = "cuda" if torch.cuda.is_available() else "cpu"
-        self.model = AutoModelForCausalLM.from_pretrained(
-            self.model_name
-        ).to(device)
+
+        load = AutoModelForCausalLM.from_pretrained
+        model = load(self.model_name)
+
+        model = model.to(device)  # type: ignore[arg-type]
         # Put the model in evaluation mode
-        self.model.eval()
+        model.eval()
+        self.model = model
 
     def _extract_context(self, sources: list[MinimalSource]) -> str:
         """
@@ -138,13 +147,16 @@ class AnswerGenerator:
             ]
 
             # Tokenize the complete candidate prompt
-            candidate_inputs = self.tokenizer.apply_chat_template(
-                messages,
-                tokenize=True,
-                add_generation_prompt=True,
-                enable_thinking=False,
-                return_dict=True,
-                return_tensors="pt"
+            candidate_inputs = cast(
+                BatchEncoding[torch.Tensor],
+                self.tokenizer.apply_chat_template(
+                    messages,
+                    tokenize=True,
+                    add_generation_prompt=True,
+                    enable_thinking=False,
+                    return_dict=True,
+                    return_tensors="pt"
+                )
             )
 
             # Count the input tokens before generating
@@ -164,7 +176,7 @@ class AnswerGenerator:
         inputs = selected_inputs.to(self.model.device)
         # Generate one answer using the selected context
         with torch.inference_mode():
-            outputs = self.model.generate(
+            outputs = self.model.generate(  # type: ignore[operator]
                 **inputs,
                 max_new_tokens=self.max_new_tokens,
                 do_sample=False
@@ -179,4 +191,6 @@ class AnswerGenerator:
             generated_tokens,
             skip_special_tokens=True
         )
+        if not isinstance(answer, str):
+            raise TypeError("Expected a single decoded answer.")
         return answer

@@ -108,7 +108,7 @@ class TestSearcher(unittest.TestCase):
         self.build_test_index()
         self.searcher.load_index()
 
-        for k in (0, -1, -5):
+        for k in (-1, -5):
             with self.subTest(k=k):
                 with self.assertRaises(ValueError):
                     self.searcher.search("GPU memory", k=k)

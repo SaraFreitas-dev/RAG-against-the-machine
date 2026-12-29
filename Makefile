@@ -42,11 +42,11 @@ lint:
 	@echo "🔍 Running flake8 and mypy..."
 	uv run flake8 .
 	uv run mypy . \
-	    --warn-return-any \
-	    --warn-unused-ignores \
-	    --ignore-missing-imports \
-	    --disallow-untyped-defs \
-	    --check-untyped-defs
+		--warn-return-any \
+		--warn-unused-ignores \
+		--ignore-missing-imports \
+		--disallow-untyped-defs \
+		--check-untyped-defs
 	@echo "✅ Lint completed"
 lint-strict:
 	@echo "🧠 Running strict checks..."

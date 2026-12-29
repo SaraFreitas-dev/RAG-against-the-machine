@@ -1,3 +1,4 @@
+from tqdm import tqdm
 from pathlib import Path
 from .models import (
     RagDataset,
@@ -62,7 +63,7 @@ class Evaluator:
         return (match_counter / len(reference_sources))
 
     def evaluate(self, student_search_results_path: str,
-                 dataset_path: str) -> dict[int, float]:
+                 dataset_path: str) -> tuple[int, dict[int, float]]:
         """
         Call previous private evaluation functions
         This function will be called with cli
@@ -119,7 +120,7 @@ class Evaluator:
         # Mandatory 1, 3, 5, 10 if max_k is superior
         max_k = student_search.k
         if max_k == 0:
-            return {0: 0.0}
+            return len(student_search.search_results), {0: 0.0}
 
         k_values = sorted({
             k for k in [1, 3, 5, 10, max_k]
@@ -129,7 +130,11 @@ class Evaluator:
 
         for k in k_values:
             recall_values: list[float] = []
-            for result in student_search.search_results:
+            for result in tqdm(
+                student_search.search_results,
+                desc=f"Evaluating Recall@{k}",
+                unit="question"
+            ):
                 ref = ref_questions.get(result.question_id)
                 if ref is None:
                     raise ValueError(
@@ -148,4 +153,4 @@ class Evaluator:
                 ))
 
             average_recalls[k] = sum(recall_values) / len(recall_values)
-        return average_recalls
+        return len(student_search.search_results), average_recalls

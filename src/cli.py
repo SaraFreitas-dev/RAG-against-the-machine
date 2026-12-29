@@ -11,8 +11,7 @@ from .models import (
     MinimalSearchResults,
     StudentSearchResults,
     MinimalAnswer,
-    StudentSearchResultsAndAnswer,
-    AnsweredQuestion
+    StudentSearchResultsAndAnswer
 )
 
 
@@ -273,8 +272,31 @@ class CLI:
         –student_search_results_path <path> –dataset_path <path>
         """
         try:
-            ...
-        
+            start = time.perf_counter()
+            evaluator = Evaluator()
+            questions_evaluated, results = evaluator.evaluate(
+                student_search_results_path,
+                dataset_path
+            )
+
+            print("\n========================================")
+            print("           Evaluation Results           ")
+            print("========================================\n")
+
+            print(f"Questions evaluated: {questions_evaluated}")
+            if 0 in results:
+                print("\nNo sources retrieved (k=0).")
+                print("Recall evaluation skipped.")
+            else:
+                for k, recall in results.items():
+                    print(f"Recall@{k}: {recall:.3f} ({recall:.1%})")
+
+            end = time.perf_counter()
+            minutes, seconds = divmod(end - start, 60)
+            print("\nEvaluation completed successfully.")
+            print(f"Total evaluation time: {int(minutes)} min "
+                  f"{seconds:.2f} sec\n")
+
         except (ValidationError, OSError, ValueError) as e:
             print(f"Evaluation error: {e}")
             raise SystemExit(1)
