@@ -272,4 +272,9 @@ class CLI:
         Run example: uv run python -m src evaluate
         –student_search_results_path <path> –dataset_path <path>
         """
-        ...
+        try:
+            ...
+        
+        except (ValidationError, OSError, ValueError) as e:
+            print(f"Evaluation error: {e}")
+            raise SystemExit(1)

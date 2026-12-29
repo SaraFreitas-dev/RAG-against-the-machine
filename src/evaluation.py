@@ -1,4 +1,3 @@
-from pydantic import ValidationError
 from pathlib import Path
 from .models import (
     RagDataset,
@@ -53,7 +52,7 @@ class Evaluator:
             raise ValueError("K can not be negative.")
         if not reference_sources:
             return 0.0
-        
+
         match_counter: int = 0
         for ref in reference_sources:
             for retrieved in retrieved_sources[:k]:
@@ -63,7 +62,7 @@ class Evaluator:
         return (match_counter / len(reference_sources))
 
     def evaluate(self, student_search_results_path: str,
-                 dataset_path: str) -> float:
+                 dataset_path: str) -> dict[int, float]:
         """
         Call previous private evaluation functions
         This function will be called with cli
@@ -71,68 +70,82 @@ class Evaluator:
         st_path = Path(student_search_results_path)
         dts_path = Path(dataset_path)
         if not st_path.is_file():
-            print(f"Error: file {student_search_results_path} couldn't be found.")
+            print(f"Error: file {student_search_results_path} not found.")
             raise SystemExit(1)
         if not dts_path.is_file():
             print(f"Error: file {dataset_path} couldn't be found.")
             raise SystemExit(1)
 
-        try:
-            with open(st_path, "r", encoding="utf-8") as f:
-                student_json = f.read()
-                student_search = StudentSearchResults.model_validate_json(
-                    student_json
-                )
+        with open(st_path, "r", encoding="utf-8") as f:
+            student_json = f.read()
+            student_search = StudentSearchResults.model_validate_json(
+                student_json
+            )
 
-            with open(dts_path, "r", encoding="utf-8") as f:
-                answered_json = f.read()
-            rag_dataset = RagDataset.model_validate_json(answered_json)
-            # Validate that all questions are answered in this JSON
-            if not rag_dataset.rag_questions or not all(
-                isinstance(question, AnsweredQuestion)
-                for question in rag_dataset.rag_questions
-            ):
-                print("Error: dataset must contain answered questions.")
-                raise SystemExit(1)
+        with open(dts_path, "r", encoding="utf-8") as f:
+            answered_json = f.read()
+        rag_dataset = RagDataset.model_validate_json(answered_json)
+        # Validate that all questions are answered in this JSON
+        if not rag_dataset.rag_questions or not all(
+            isinstance(question, AnsweredQuestion)
+            for question in rag_dataset.rag_questions
+        ):
+            print("Error: dataset must contain answered questions.")
+            raise SystemExit(1)
 
-            ref_questions = {
-                question.question_id: question for question in rag_dataset.rag_questions
-            }
-            student_ids = [
-                result.question_id
-                for result in student_search.search_results
-            ]
+        ref_questions = {
+            question.question_id: question
+            for question in rag_dataset.rag_questions
+        }
+        student_ids = [
+            result.question_id
+            for result in student_search.search_results
+        ]
 
-            if len(student_ids) != len(set(student_ids)):
-                raise ValueError("Duplicate question IDs in search results.")
-            if set(student_ids) != set(ref_questions):
-                raise ValueError("Question IDs do not match reference dataset.")
-            if not student_search.search_results:
-                raise ValueError("No search results to evaluate.")
-            if len(ref_questions) != len(rag_dataset.rag_questions):
-                raise ValueError("Duplicate question IDs in reference dataset.")
+        # Check if there are search results
+        if not student_search.search_results:
+            raise ValueError("No search results to evaluate.")
+        # Check duplicate IDs in reference dataset
+        if len(ref_questions) != len(rag_dataset.rag_questions):
+            raise ValueError("Duplicate question IDs in reference dataset.")
+        # Check duplicate IDs in search results
+        if len(student_ids) != len(set(student_ids)):
+            raise ValueError("Duplicate question IDs in search results.")
+        # Check if both datasets contain the same questions
+        if set(student_ids) != set(ref_questions):
+            raise ValueError("Question IDs do not match reference dataset.")
 
+        # Get the each recall value until K
+        # Mandatory 1, 3, 5, 10 if max_k is superior
+        max_k = student_search.k
+        if max_k == 0:
+            return {0: 0.0}
+
+        k_values = sorted({
+            k for k in [1, 3, 5, 10, max_k]
+            if 0 < k <= max_k
+        })
+        average_recalls: dict[int, float] = {}
+
+        for k in k_values:
             recall_values: list[float] = []
             for result in student_search.search_results:
                 ref = ref_questions.get(result.question_id)
                 if ref is None:
                     raise ValueError(
-                        f"Question ID {result.question_id} not found in reference dataset.")
+                        f"Question ID {result.question_id} "
+                        "not found in reference dataset.")
                 if not isinstance(ref, AnsweredQuestion):
                     raise ValueError("Expected an answered question.")
 
                 ref_sources = ref.sources
                 retrieved_sources = result.retrieved_sources
-                
+
                 recall_values.append(self._calculate_recall(
                     ref_sources,
                     retrieved_sources,
-                    student_search.k
+                    k
                 ))
 
-            average_recall = sum(recall_values) / len(recall_values)
-            return average_recall
-
-        except (ValidationError, OSError, ValueError) as e:
-            print(f"Evaluation error: {e}")
-            raise SystemExit(1)
+            average_recalls[k] = sum(recall_values) / len(recall_values)
+        return average_recalls
