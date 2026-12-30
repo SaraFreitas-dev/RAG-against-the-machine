@@ -231,8 +231,10 @@ class CLI:
             total_questions = len(student_search.search_results)
             generator = AnswerGenerator(model_name)
 
-            if any(result.retrieved_sources
-                   for result in student_search.search_results):
+            if any(
+                result.question.strip() and result.retrieved_sources
+                for result in student_search.search_results
+            ):
                 generator.load_model()
 
             for result in tqdm(

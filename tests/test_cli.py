@@ -106,6 +106,7 @@ def test_answer_dataset_empty_question(tmp_path: Path) -> None:
             save_directory=str(output_dir)
         )
 
+        mock_generator.return_value.load_model.assert_not_called()
         mock_generator.return_value.generate_answer.assert_not_called()
 
     output_path = output_dir / "input.json"
