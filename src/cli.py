@@ -113,31 +113,40 @@ class CLI:
             print(f"Invalid dataset JSON: {e}")
             raise SystemExit(1)
         search_results: list[MinimalSearchResults] = []
-        searcher = Searcher(index_path)
-        searcher.load_index()
+        try:
+            searcher = Searcher(index_path)
+            searcher.load_index()
+        except (FileNotFoundError, NotADirectoryError,
+                ValueError, RuntimeError, OSError) as e:
+            print(f"{type(e).__name__}: {e}")
+            raise SystemExit(1)
+        try:
+            for question in tqdm(
+                rag_dataset.rag_questions,
+                desc="Searching in dataset",
+                unit="question"
+            ):
+                sources = searcher.search(question.question, k)
 
-        for question in tqdm(
-            rag_dataset.rag_questions,
-            desc="Searching in dataset",
-            unit="question"
-        ):
-            sources = searcher.search(question.question, k)
+                result = MinimalSearchResults(
+                    question_id=question.question_id,
+                    question=question.question,
+                    retrieved_sources=sources
+                )
+                search_results.append(result)
+            student_results = StudentSearchResults(
+                search_results=search_results, k=k)
 
-            result = MinimalSearchResults(
-                question_id=question.question_id,
-                question=question.question,
-                retrieved_sources=sources
-            )
-            search_results.append(result)
-        student_results = StudentSearchResults(
-            search_results=search_results, k=k)
+            output_dir = Path(save_directory)
+            output_dir.mkdir(parents=True, exist_ok=True)
+            output_path = output_dir / path.name
 
-        output_dir = Path(save_directory)
-        output_dir.mkdir(parents=True, exist_ok=True)
-        output_path = output_dir / path.name
+            with open(output_path, "w", encoding="utf-8") as f:
+                f.write(student_results.model_dump_json(indent=4))
+        except (OSError, ValueError, RuntimeError) as e:
+            print(f"{type(e).__name__}: {e}")
+            raise SystemExit(1)
 
-        with open(output_path, "w", encoding="utf-8") as f:
-            f.write(student_results.model_dump_json(indent=4))
         print(f"\nSaved student_search_results to {output_path}")
         end = time.perf_counter()
         minutes, seconds = divmod(end - start, 60)
@@ -163,6 +172,8 @@ class CLI:
 
             print("Retrieving sources...", flush=True)
             sources = searcher.search(query, k)
+            if not sources:
+                return "No relevant sources were found for this query."
 
             print("Loading Qwen model...", flush=True)
             from .answer_generator import AnswerGenerator
@@ -219,17 +230,25 @@ class CLI:
             n_questions: int = 0
             total_questions = len(student_search.search_results)
             generator = AnswerGenerator(model_name)
-            generator.load_model()
+
+            if any(result.retrieved_sources
+                   for result in student_search.search_results):
+                generator.load_model()
 
             for result in tqdm(
                 student_search.search_results,
                 desc="Answering the dataset",
                 unit="answer"
             ):
-                answer = generator.generate_answer(
-                    result.question,
-                    result.retrieved_sources
-                )
+                if not result.question.strip():
+                    answer = "No question was provided."
+                elif not result.retrieved_sources:
+                    answer = "No relevant sources were found for this query."
+                else:
+                    answer = generator.generate_answer(
+                        result.question,
+                        result.retrieved_sources
+                    )
                 answer_results.append(
                     MinimalAnswer(
                         question_id=result.question_id,

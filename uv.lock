@@ -1840,6 +1840,7 @@ dependencies = [
     { name = "langchain-text-splitters" },
     { name = "pydantic" },
     { name = "torch" },
+    { name = "tqdm" },
     { name = "transformers" },
 ]
 
@@ -1859,6 +1860,7 @@ requires-dist = [
     { name = "langchain-text-splitters", specifier = ">=1.1.2" },
     { name = "pydantic", specifier = ">=2.13.4" },
     { name = "torch", specifier = ">=2.13.0" },
+    { name = "tqdm", specifier = ">=4.70.1" },
     { name = "transformers", specifier = ">=5.14.1" },
 ]
 

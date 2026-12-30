@@ -74,6 +74,12 @@ fclean: clean
 	@rm -rf $(VENV)
 	@echo "\n✅ Full clean complete\n"
 
+# DOCS - GENERATE THE DOCUMENTATION WEBSITE (DOCSIFY)
+# OPENS WITH http://localhost:3000
+docs:
+	@cmd.exe /C start http://localhost:3000
+	@python3 -m http.server 3000 --directory docs
+
 # HELP - INTERACTIVE MENU
 help:
 	@while true; do \
@@ -110,6 +116,9 @@ help:
 				echo ""; \
 				echo "🧪 make tests"; \
 				echo "   Run all automated project tests."; \
+				echo ""; \
+				echo "🌐 make docs"; \
+				echo "   Generate the documentation website (with Docsify)"; \
 				echo ""; \
 				echo "────────────────────────────────────────────────"; \
 				echo ""; \
@@ -296,4 +305,4 @@ help:
 re: fclean install
 
 .PHONY: all install run debug help lint lint-strict \
-	    reset-index clean fclean re tests
+	    reset-index clean fclean re tests docs

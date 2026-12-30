@@ -12,6 +12,7 @@ dependencies = [
     "langchain-text-splitters>=1.1.2",
     "pydantic>=2.13.4",
     "torch>=2.13.0",
+    "tqdm>=4.70.1",
     "transformers>=5.14.1",
 ]
 
@@ -21,9 +22,6 @@ dev = [
     "mypy",
     "pytest>=9.2.0",
 ]
-
-[tool.uv.sources]
-llm-sdk = { path = "./llm_sdk" }
 
 [tool.flake8]
 exclude = ["__pycache__", ".venv", ".mypy_cache", "data/"]
