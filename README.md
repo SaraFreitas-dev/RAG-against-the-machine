@@ -1,6 +1,8 @@
 *This project has been created as part of the 42 curriculum by sarfreit.*
 
 <div align="center">
+<a href="https://github.com/SaraFreitas-dev/42_School_Badges"><img src="https://raw.githubusercontent.com/SaraFreitas-dev/42_School_Badges/main/Badges/Milestone_4/svg/rag_against_the_machine.svg" width="250" alt="rag_against_the_machine"/></a>
+
 
 # 🧠 RAG against the machine
 ### *Will you answer my questions?*
@@ -33,7 +35,7 @@ That is the idea behind **Retrieval-Augmented Generation (RAG)**. Instead of ret
 This project builds that pipeline for **vLLM 0.10.1**, combining Python source code and technical documentation.
 
 <p align="center">
-  <img src="./assets/imgs/basic_idea.png" alt="Basic idea behind retrieval-augmented generation" width="360">
+  <img src="./assets/imgs/basic_idea.png" alt="Basic idea behind retrieval-augmented generation" width="260">
 </p>
 
 <div align="center">
