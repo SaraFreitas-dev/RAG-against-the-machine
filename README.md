@@ -70,6 +70,16 @@ flowchart TD
     R["Ground-truth dataset"] --> J
 ```
 
+### 🎨 The pipeline, illustrated
+
+<p align="center">
+  <img src="./assets/imgs/rag_process.png"
+       alt="Educational infographic illustrating RAG indexing, retrieval, context selection and grounded answer generation"
+       width="900">
+</p>
+
+<p align="center"><sub>From repository files to a source-grounded answer using BM25 and Qwen3-0.6B. The example snippets are illustrative.</sub></p>
+
 ### 🔎 Where is everything implemented?
 
 **All application code lives in [`src/`](src/).** Each module has a distinct role:
@@ -215,34 +225,130 @@ The BM25 index is saved under **`data/processed/`**. Index once, then reuse it f
 
 ---
 
+
 ## ⌨️ Run the project
 
-![CLI](https://img.shields.io/badge/CLI-Python_Fire_+_Makefile-7C3AED?style=flat-square)
+![CLI](https://img.shields.io/badge/CLI-Python_Fire-7C3AED?style=flat)
 
-### Start with one question
+The project can be executed directly through **Python Fire** or using the **Makefile**, which provides additional shortcuts and an interactive help menu.
+
+### 🎯 Choose your workflow
+
+| | Workflow | What does it do? |
+| :---: | :--- | :--- |
+| 🏗️ | **Build an index** | Prepare the repository for searching |
+| 🔎 | **Search** | Find the most relevant source code or documentation |
+| 🤖 | **Ask Qwen** | Generate an answer grounded in retrieved sources |
+| 📚 | **Search a dataset** | Retrieve relevant sources for multiple questions |
+| 🧠 | **Answer a dataset** | Generate answers for a collection of questions |
+| 📊 | **Evaluate** | Measure retrieval quality using Recall@K |
+
+### 🏗️ 01 · Build the knowledge base
+
+Before asking questions, the repository must be indexed.
 
 ```bash
-# Search for the most relevant code/documentation passages
-uv run python -m src search "How is LoRA configured?" --k 5
-
-# Retrieve evidence and ask Qwen for a grounded answer
-uv run python -m src answer "How is LoRA configured?" --k 5
+uv run python -m src index --max_chunk_size 2000
 ```
 
-### Or use the Makefile
+The index is saved in `data/processed/` and can be reused across searches.
 
-| What you want to do | Command |
-| :-- | :-- |
-| Browse the interactive command guide | `make help` |
-| Install dependencies | `make install` |
-| Run a CLI command | `make run ARGS='search "How is LoRA configured?" --k 5'` |
-| Run automated tests | `make tests` |
-| Run required lint checks | `make lint` |
-| Run stricter typing checks | `make lint-strict` |
-| Rebuild the index from scratch | `make reset-index` |
-| Open the Docsify site | `make docs` |
+### 🔎 02 · Explore the source code
 
-**Extra utilities I added:** `make help` is an interactive guide to the project's commands; `make reset-index` removes/reinitializes the generated search index; `make docs` serves the learning website. These are **developer conveniences**, not bonus features defined by the subject.
+Find the five most relevant code or documentation snippets for a question.
+
+```bash
+uv run python -m src search "How is LoRA configured?" --k 5
+```
+
+**Example output:**
+
+```text
+data/raw/vllm-0.10.1/docs/features/lora.md [120:450]
+data/raw/vllm-0.10.1/vllm/lora/request.py [340:810]
+...
+```
+
+*Illustrative paths and offsets, not actual search results.*
+
+Each result identifies the original file and its exact character range.
+
+### 🤖 03 · Ask a question
+
+Go beyond retrieval: let Qwen read the retrieved evidence and generate an answer.
+
+```bash
+uv run python -m src answer "How does prefix caching work?" --k 5
+```
+
+The pipeline automatically performs retrieval, selects context within the token budget and generates a grounded answer using `Qwen/Qwen3-0.6B`.
+
+### 📚 04 · Search an entire dataset
+
+Instead of searching one question at a time, process a complete dataset.
+
+```bash
+uv run python -m src search_dataset \
+  --dataset_path data/datasets/UnansweredQuestions/dataset_docs_public.json \
+  --k 10 \
+  --save_directory data/output/search_results/UnansweredQuestions
+```
+
+The results are saved as **Pydantic-validated JSON** containing the retrieved sources for every question.
+
+### 📊 05 · Evaluate retrieval quality
+
+Compare retrieved sources against the ground-truth dataset to calculate Recall@K.
+
+```bash
+uv run python -m src evaluate \
+  --student_search_results_path \
+  data/output/search_results/UnansweredQuestions/dataset_docs_public.json \
+  --dataset_path data/datasets/AnsweredQuestions/dataset_docs_public.json
+```
+
+The evaluator reports recall at different values of *k*, helping identify where retrieval can improve.
+
+> [!NOTE]
+> This is the project's **local evaluator**. The official 42 evaluation uses the separately provided Moulinette.
+
+### 🧠 06 · Generate answers for a dataset
+
+Generate answers for all questions previously processed by `search_dataset`.
+
+```bash
+uv run python -m src answer_dataset \
+  --student_search_results_path \
+  data/output/search_results/UnansweredQuestions/dataset_docs_public.json \
+  --save_directory data/output/search_results_and_answer/UnansweredQuestions
+```
+
+The output is a `StudentSearchResultsAndAnswer` JSON file containing the retrieved sources and the generated answer for each question.
+
+---
+
+### ⚡ Prefer shortcuts? Use the Makefile
+
+The Makefile provides additional commands to make development, testing and documentation easier.
+
+```bash
+make help
+```
+
+**Explore the available commands through the interactive help menu.**
+
+| Command | Purpose |
+| :--- | :--- |
+| `make install` | Install project dependencies |
+| `make run` | Launch the application through the Makefile |
+| `make tests` | Execute automated tests |
+| `make lint` | Run mandatory Flake8 and mypy checks |
+| `make lint-strict` | Run stricter static analysis |
+| `make reset-index` | Reset the generated search index |
+| `make docs` | Launch the Docsify documentation website |
+
+> **Developer extras:** The interactive `make help` as a user guide, `make reset-index` to clean the previously generated indexes and `make docs` that generates a website with my documentation for this project - were added to improve the development workflow. They are not official bonus requirements of the subject.
+
 
 ### 📚 Batch workflow — datasets and JSON outputs
 
@@ -307,6 +413,14 @@ All commands are available through `uv run python -m src <command>`. The dataset
 | **Markdown** `.md` | LangChain's Markdown-aware recursive splitter | Respects document structure |
 | **Text** `.txt` | Recursive splitting with text-oriented separators | Preserves readable passages |
 
+<p align="center">
+  <img src="./assets/imgs/python_markdown.png"
+       alt="Python AST chunking compared with Markdown and text chunking, including character offset preservation"
+       width="900">
+</p>
+
+<p align="center"><sub>Different file structures require different chunk boundaries, but all chunks preserve their original source offsets.</sub></p>
+
 The original text is not rewritten: source offsets point back to the exact characters in the ingested files.
 
 ### 🔎 Retrieval method: BM25
@@ -320,6 +434,12 @@ Question → Tokenization → BM25 scoring → Ranked chunks → Top-k source of
 BM25 takes into account **term frequency**, **term rarity** across the indexed corpus, and **document length**. It works especially well when a question contains technical terms or exact code identifiers.
 
 **Why BM25?** It is a transparent, efficient lexical baseline that can be persisted and reused. TF-IDF appears in the study documentation for comparison, but the application implements BM25.
+
+<p align="center">
+  <img src="./assets/imgs/bm25.png"
+       alt="BM25 lexical search and ranking illustration"
+       width="850">
+</p>
 
 ### 🤖 Grounded generation
 
@@ -379,6 +499,14 @@ The defaults are **4096 input tokens** and **256 new tokens**, with `do_sample=F
 | **Required Recall@5** | **≥ 80%** | **≥ 50%** |
 
 **How is Recall@K calculated?** For each question, it measures the proportion of correct sources found within the first *k* results. Sources match only when the file paths are identical and their character spans overlap with **IoU ≥ 0.05**.
+
+<p align="center">
+  <img src="./assets/imgs/recall_iou.png"
+       alt="Recall at K and intersection-over-union visual explanation with example top-five retrieval results"
+       width="900">
+</p>
+
+<p align="center"><sub>Illustrative example: two of three relevant sources found gives Recall@5 = 66.7%; source spans must overlap with IoU ≥ 0.05.</sub></p>
 
 > [!CAUTION]
 > These scores are **local development results**, not guaranteed defense results. They should be checked again against the provided reference evaluator after changes to the corpus, chunking or index.
