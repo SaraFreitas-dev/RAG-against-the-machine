@@ -35,7 +35,7 @@ That is the idea behind **Retrieval-Augmented Generation (RAG)**. Instead of ret
 This project builds that pipeline for **vLLM 0.10.1**, combining Python source code and technical documentation.
 
 <p align="center">
-  <img src="./assets/imgs/basic_idea.png" alt="Basic idea behind retrieval-augmented generation" width="260">
+  <img src="./assets/imgs/basic_idea.png" alt="Basic idea behind retrieval-augmented generation" width="180">
 </p>
 
 <div align="center">
