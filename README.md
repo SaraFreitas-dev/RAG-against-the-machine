@@ -508,9 +508,6 @@ The defaults are **4096 input tokens** and **256 new tokens**, with `do_sample=F
 
 <p align="center"><sub>Illustrative example: two of three relevant sources found gives Recall@5 = 66.7%; source spans must overlap with IoU ≥ 0.05.</sub></p>
 
-> [!CAUTION]
-> These scores are **local development results**, not guaranteed defense results. They should be checked again against the provided reference evaluator after changes to the corpus, chunking or index.
-
 ### ⏱️ Mandatory performance limits
 
 | Requirement | Subject limit | Status |
@@ -524,22 +521,85 @@ The defaults are **4096 input tokens** and **256 new tokens**, with `do_sample=F
 <details>
 <summary><strong>🔬 How to run the official reference evaluator</strong></summary>
 
-The **Moulinette** is a **separate evaluation executable** supplied with the project. It is not imported or called by the RAG application.
+The project includes a local Recall@K evaluator, but the **official 42 Moulinette** is used to validate the search results during evaluation.
 
-If its Ubuntu binary is available in the local archive:
+The Moulinette checks:
+- Whether the generated JSON follows the expected format.
+- Whether retrieved sources have valid paths and character offsets.
+- Whether retrieved sources respect the maximum context length.
+- Recall@1, Recall@3, Recall@5, and Recall@10.
+
+### 1. Prepare the Moulinette
+
+The executable is provided separately with the 42 project attachments.
+
+For local development, if `moulinette.zip` is available under `assets/subjects/`:
 
 ```bash
 unzip -p assets/subjects/moulinette.zip moulinette-ubuntu > moulinette
 chmod +x moulinette
 ```
 
-After producing a dataset search JSON:
+> **Note:** The `assets/subjects/` folder is only used for local development and is not required in the final submission. If it is absent, obtain the Moulinette from the original 42 project attachments.
+
+### 2. Evaluate documentation retrieval
+
+First, generate the search results for the documentation dataset:
+
+```bash
+uv run python -m src search_dataset \
+  --dataset_path data/datasets/UnansweredQuestions/dataset_docs_public.json \
+  --k 10 \
+  --save_directory data/output/search_results/UnansweredQuestions
+```
+
+Then, evaluate the generated JSON using the official Moulinette:
 
 ```bash
 ./moulinette evaluate_student_search_results \
   data/output/search_results/UnansweredQuestions/dataset_docs_public.json \
   data/datasets/AnsweredQuestions/dataset_docs_public.json \
   --k 10 --max_context_length 2000
+```
+
+**Required Documentation Recall@5: ≥ 80%**
+
+---
+
+### 3. Evaluate code retrieval
+
+First, generate the search results for the code dataset:
+
+```bash
+uv run python -m src search_dataset \
+  --dataset_path data/datasets/UnansweredQuestions/dataset_code_public.json \
+  --k 10 \
+  --save_directory data/output/search_results/UnansweredQuestions
+```
+
+Then, evaluate the generated JSON using the official Moulinette:
+
+```bash
+./moulinette evaluate_student_search_results \
+  data/output/search_results/UnansweredQuestions/dataset_code_public.json \
+  data/datasets/AnsweredQuestions/dataset_code_public.json \
+  --k 10 --max_context_length 2000
+```
+
+**Required Code Recall@5: ≥ 50%**
+
+### 4. Understanding the results
+
+A successful validation reports:
+
+```text
+Student data is valid: True
+
+Evaluation Results
+Recall@1: ...
+Recall@3: ...
+Recall@5: ...
+Recall@10: ...
 ```
 
 Without `assets/subjects/`, use the executable provided separately with the 42 project materials.
