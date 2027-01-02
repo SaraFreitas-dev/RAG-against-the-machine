@@ -14,7 +14,7 @@ This documentation follows two complementary journeys: **learning how RAG works*
 |:--|:--|
 | **The theory.** What the concepts mean, why they matter, and how they fit together. | **The practice.** How my Python modules implement those concepts, which decisions I made, and what I learned. |
 | RAG fundamentals · chunking · tokenization · BM25 · evaluation · LLM generation | Pydantic models · AST chunker · BM25 indexing · retrieval · Qwen · evaluation · CLI |
-| **Start with:** [What is RAG?](/Study_RAG/understand_RAG/00-what-is-rag.md) | **Start with:** `00-overview.md` *(coming next)* |
+| **Start with:** [What is RAG?](./Study_RAG/understand_RAG/00-what-is-rag.md) | **Start with:** `00-overview.md` *(coming next)* |
 
 **New to RAG?** Begin with the study notes. **Want to understand the code?** Follow the implementation walkthrough as its pages are added.
 
@@ -50,30 +50,30 @@ The index is built **once** from the source corpus and reused for searches. The 
 
 | # | Topic | What you will learn |
 |:--:|---|---|
-| 00 | [What is RAG?](/Study_RAG/understand_RAG/00-what-is-rag.md) | Why retrieval is useful and how a RAG pipeline works. |
-| 01 | [Corpus and character offsets](/Study_RAG/understand_RAG/01-corpus-and-offsets.md) | File paths, exact source spans, and character positions. |
-| 02 | [Chunking](/Study_RAG/understand_RAG/02-chunking.md) | Chunk size, boundaries, and differences between code and prose. |
-| 03 | [Tokenization](/Study_RAG/understand_RAG/03-tokenization.md) | Turning text into searchable terms. |
-| 04 | [TF-IDF](/Study_RAG/understand_RAG/04-tf-idf.md) | Term frequency, rarity, and relevance scoring. |
-| 05 | [BM25](/Study_RAG/understand_RAG/05-bm25.md) | Ranking, term saturation, and document-length normalization. |
-| 06 | [Inverted index and persistence](/Study_RAG/understand_RAG/06-inverted-index.md) | Fast lookup and saving an index for later use. |
-| 07 | [Evaluation: Recall@K and IoU](/Study_RAG/understand_RAG/07-evaluation.md) | Measuring whether retrieved sources match expected answers. |
-| 08 | [Augment and generate with Qwen](/Study_RAG/understand_RAG/08-augment-and-generate.md) | Prompts, context windows, grounding, and generation. |
-| 09 | [Pydantic in practice](/Study_RAG/understand_RAG/09-pydantic.md) | Data validation and contracts between pipeline stages. |
-| 10 | [A robust CLI](/Study_RAG/understand_RAG/10-robust-cli.md) | Python Fire, progress bars, and error handling. |
-| 11 | [Embeddings and hybrid retrieval](/Study_RAG/understand_RAG/11-embeddings-and-hybrid.md) | **Bonus study:** semantic search and hybrid ranking. |
+| 00 | [What is RAG?](./Study_RAG/understand_RAG/00-what-is-rag.md) | Why retrieval is useful and how a RAG pipeline works. |
+| 01 | [Corpus and character offsets](./Study_RAG/understand_RAG/01-corpus-and-offsets.md) | File paths, exact source spans, and character positions. |
+| 02 | [Chunking](./Study_RAG/understand_RAG/02-chunking.md) | Chunk size, boundaries, and differences between code and prose. |
+| 03 | [Tokenization](./Study_RAG/understand_RAG/03-tokenization.md) | Turning text into searchable terms. |
+| 04 | [TF-IDF](./Study_RAG/understand_RAG/04-tf-idf.md) | Term frequency, rarity, and relevance scoring. |
+| 05 | [BM25](./Study_RAG/understand_RAG/05-bm25.md) | Ranking, term saturation, and document-length normalization. |
+| 06 | [Inverted index and persistence](./Study_RAG/understand_RAG/06-inverted-index.md) | Fast lookup and saving an index for later use. |
+| 07 | [Evaluation: Recall@K and IoU](./Study_RAG/understand_RAG/07-evaluation.md) | Measuring whether retrieved sources match expected answers. |
+| 08 | [Augment and generate with Qwen](./Study_RAG/understand_RAG/08-augment-and-generate.md) | Prompts, context windows, grounding, and generation. |
+| 09 | [Pydantic in practice](./Study_RAG/understand_RAG/09-pydantic.md) | Data validation and contracts between pipeline stages. |
+| 10 | [A robust CLI](./Study_RAG/understand_RAG/10-robust-cli.md) | Python Fire, progress bars, and error handling. |
+| 11 | [Embeddings and hybrid retrieval](./Study_RAG/understand_RAG/11-embeddings-and-hybrid.md) | **Bonus study:** semantic search and hybrid ranking. |
 
 ### Python tools explored during development
 
 | Tool | Study note |
 |---|---|
-| **AST** | [Reading Python syntax trees](/Study_RAG/chunking_tools/2.1_ast.md) |
-| **Regular expressions** | [Pattern matching](/Study_RAG/chunking_tools/2.2_re.md) |
-| **bisect** | [Searching sorted positions](/Study_RAG/chunking_tools/2.3_bisect.md) |
-| **tokenize** | [Python lexical tokens](/Study_RAG/chunking_tools/2.4_tokenize.md) |
-| **textwrap** | [Working with text blocks](/Study_RAG/chunking_tools/2.5_textwrap.md) |
-| **pathlib** | [Filesystem paths](/Study_RAG/chunking_tools/2.6_pathlib.md) |
-| **LangChain text splitters** | [Splitting strategies](/Study_RAG/chunking_tools/2.7_langchain_text_splitters.md) |
+| **AST** | [Reading Python syntax trees](./Study_RAG/chunking_tools/2.1_ast.md) |
+| **Regular expressions** | [Pattern matching](./Study_RAG/chunking_tools/2.2_re.md) |
+| **bisect** | [Searching sorted positions](./Study_RAG/chunking_tools/2.3_bisect.md) |
+| **tokenize** | [Python lexical tokens](./Study_RAG/chunking_tools/2.4_tokenize.md) |
+| **textwrap** | [Working with text blocks](./Study_RAG/chunking_tools/2.5_textwrap.md) |
+| **pathlib** | [Filesystem paths](./Study_RAG/chunking_tools/2.6_pathlib.md) |
+| **LangChain text splitters** | [Splitting strategies](./Study_RAG/chunking_tools/2.7_langchain_text_splitters.md) |
 
 ---
 
@@ -106,9 +106,9 @@ Each implementation page will explain the module's **responsibility, inputs and 
 
 | Your goal | Recommended path |
 |---|---|
-| **I'm new to RAG** | [What is RAG?](/Study_RAG/understand_RAG/00-what-is-rag.md) → [Corpus and offsets](/Study_RAG/understand_RAG/01-corpus-and-offsets.md) → [Evaluation](/Study_RAG/understand_RAG/07-evaluation.md) |
-| **I want to understand retrieval quality** | [Chunking](/Study_RAG/understand_RAG/02-chunking.md) → [Tokenization](/Study_RAG/understand_RAG/03-tokenization.md) → [BM25](/Study_RAG/understand_RAG/05-bm25.md) → [Recall@K](/Study_RAG/understand_RAG/07-evaluation.md) |
-| **I want to understand answer generation** | [Augment and generate with Qwen](/Study_RAG/understand_RAG/08-augment-and-generate.md) |
+| **I'm new to RAG** | [What is RAG?](./Study_RAG/understand_RAG/00-what-is-rag.md) → [Corpus and offsets](./Study_RAG/understand_RAG/01-corpus-and-offsets.md) → [Evaluation](./Study_RAG/understand_RAG/07-evaluation.md) |
+| **I want to understand retrieval quality** | [Chunking](./Study_RAG/understand_RAG/02-chunking.md) → [Tokenization](./Study_RAG/understand_RAG/03-tokenization.md) → [BM25](./Study_RAG/understand_RAG/05-bm25.md) → [Recall@K](./Study_RAG/understand_RAG/07-evaluation.md) |
+| **I want to understand answer generation** | [Augment and generate with Qwen](./Study_RAG/understand_RAG/08-augment-and-generate.md) |
 | **I want to understand the implementation** | Start with **My RAG Implementation → Overview**, once published. |
 
 ---
